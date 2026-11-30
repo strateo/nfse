@@ -138,6 +138,22 @@ Cancellation uses `events.build_cancellation(...)`, then `signing.sign` and `sef
 | E0120 | `IM` was sent but the municipality has no CNC record for the provider. | Omit `Provider.IM`. |
 | E0710, E0712, E0713 | The `totTrib` choice does not match the regime. | Use the `TotalTax` constructor allowed for the regime. |
 
+Recovery checks the returned access key and embedded DPS against the saved DPS
+and client environment. If it raises `DocumentMismatchError`, keep the saved
+bytes and reconcile with the authority before another issuance attempt.
+
+### Read an authorized NFS-e
+
+```python
+from nfse_nacional.nfse import read_nfse
+
+summary = read_nfse(result.nfse_xml)
+print(summary.nNFSe, summary.dhProc, summary.vLiq)
+```
+
+Amounts are `Decimal`, and absent tax totals return `None`. The reader extracts
+fields from retained XML. It does not verify authorization or the signature.
+
 ### Check the municipal agreement before issuing
 
 Use the same mTLS context and environment as issuance:

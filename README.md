@@ -141,6 +141,23 @@ Para cancelar, use `events.build_cancellation(...)`, assine com `signing.sign` e
 | E0120 | `IM` foi informada, mas o município não tem cadastro CNC do prestador. | Omita `Provider.IM`. |
 | E0710, E0712, E0713 | A opção de `totTrib` não corresponde ao regime. | Use o construtor de `TotalTax` permitido para o regime. |
 
+A recuperação confere a chave e a DPS contida na resposta com a DPS salva e o
+ambiente do cliente. Se receber `DocumentMismatchError`, guarde os bytes da DPS
+e confira o resultado na SEFIN antes de tentar emitir novamente.
+
+### Ler uma NFS-e autorizada
+
+```python
+from nfse_nacional.nfse import read_nfse
+
+summary = read_nfse(result.nfse_xml)
+print(summary.nNFSe, summary.dhProc, summary.vLiq)
+```
+
+Valores monetários usam `Decimal`. Totais de tributos ausentes retornam `None`.
+O leitor extrai os campos do XML guardado. A verificação da autorização e da
+assinatura exige uma etapa própria.
+
 ### Consultar o convênio municipal antes de emitir
 
 Use o mesmo contexto mTLS e ambiente da emissão:
