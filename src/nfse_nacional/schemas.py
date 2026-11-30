@@ -3,7 +3,8 @@
 ``producao`` is the bundle published on "Documentação Atual" (2026-02-09). It predates the
 alphanumeric-CNPJ rollout announced for 2026-08-10, so its TSCNPJ rejects letters. A narrow
 runtime compatibility fix follows the newer official TSCNPJ pattern; it is not live issuer
-proof. ``producao_restrita`` is the 2026-10-20 (NT 009) bundle.
+proof. ``producao_restrita`` is the 2026-11-24 NT 009 bundle. The 2026-10-20
+bundle is retained to validate documents built with release 1.
 """
 
 from __future__ import annotations
@@ -19,7 +20,11 @@ from lxml import etree
 
 from .environment import Layout
 
-_BUNDLES = {Layout.V1_01: "producao", Layout.NT009: "producao_restrita"}
+_BUNDLES = {
+    Layout.V1_01: "producao",
+    Layout.NT009_R1: "producao_restrita_r1",
+    Layout.NT009_R2: "producao_restrita",
+}
 _ROOTS = {
     "DPS": "DPS_v1.01.xsd",
     "pedRegEvento": "pedRegEvento_v1.01.xsd",

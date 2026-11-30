@@ -1,5 +1,20 @@
 # Layout migration and fiscal acceptance
 
+Produção Restrita selects `Layout.NT009_R2` (`nt009-r2-20261124`).
+The [official November 24 archive](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261124.zip)
+has SHA-256 `1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0`.
+The new DPS layout requires `indDest` directly under `infDPS`. The restricted
+SEFIN DPS lookup accepts the 42-digit numeric ID without its XML `DPS` prefix.
+The signed XML and the normalized emission result use the prefixed ID. Earlier
+layout identities still select their original builders and schemas. The dated
+observations below describe earlier acceptance checks.
+
+Restricted SEFIN can return the NFS-e ID in the emission receipt's `idDps`.
+The client derives the DPS identity from the embedded declaration only after
+checking it against the submitted DPS. The original receipt stays available
+as `EmissionResult.raw`. Cancellation lookups can return a single matching
+document under `eventos[].arquivoXml`.
+
 This is the execution record and runbook for [issue #4](https://github.com/strateo/nfse/issues/4).
 Offline tests, an HTTP acceptance response and issuer tax compliance are separate
 claims. No live government calls were made while preparing this runbook.

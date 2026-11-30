@@ -1,0 +1,2 @@
+src/nfse_nacional/schemas/producao_restrita/*.xsd -text whitespace=cr-at-eol,-blank-at-eol
+src/nfse_nacional/schemas/producao_restrita_r1/*.xsd -text whitespace=cr-at-eol,-blank-at-eol

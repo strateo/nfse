@@ -11,7 +11,8 @@ from nfse_nacional import documents, events, schemas
 from nfse_nacional.environment import PRODUCAO, PRODUCAO_RESTRITA
 
 NS = {"n": d.NFSE_NS}
-ENVIRONMENTS = (PRODUCAO, PRODUCAO_RESTRITA)
+RESTRICTED_R1 = replace(PRODUCAO_RESTRITA, layout=d.Layout.NT009_R1)
+ENVIRONMENTS = (PRODUCAO, RESTRICTED_R1, PRODUCAO_RESTRITA)
 ACCESS_KEY = "3550308" + "1" + "2" + "11222333000181" + "0" * 27
 
 
@@ -52,6 +53,22 @@ class DpsXsdTest(unittest.TestCase):
         for env in ENVIRONMENTS:
             root = d.build_dps(me_epp_dps(), env)
             self.assertIsNone(root.find("n:infDPS/n:valores/n:trib/n:tribMun/n:pAliq", NS))
+
+    def test_nov24_moves_ind_dest_out_of_the_tax_group(self):
+        embedded = "n:infDPS/n:IBSCBS/n:indDest"
+        direct = "n:infDPS/n:indDest"
+        for ibs in (None, d.IbsCbs(cIndOp="010101", CST="000", cClassTrib="000001")):
+            note = me_epp_dps(ibscbs=ibs)
+            earlier = d.build_dps(note, RESTRICTED_R1)
+            current = d.build_dps(note, PRODUCAO_RESTRITA)
+            schemas.validate(earlier, RESTRICTED_R1.layout)
+            schemas.validate(current, PRODUCAO_RESTRITA.layout)
+            self.assertIsNone(text(earlier, direct))
+            self.assertEqual(text(earlier, embedded), "0" if ibs else None)
+            self.assertEqual(text(current, direct), "0")
+            self.assertIsNone(text(current, embedded))
+            with self.assertRaises(schemas.SchemaValidationError):
+                schemas.validate(earlier, PRODUCAO_RESTRITA.layout)
 
     def test_explicit_rate_is_preserved_for_municipal_validation(self):
         # Non-optante E0617 still needs municipality status; retained SN requires a rate.
@@ -332,7 +349,7 @@ class GuardTest(unittest.TestCase):
         # NT 009 row 359 extends E0242 to cNaoNIF; production row 264 covers NIF only.
         note = me_epp_dps(toma=d.Taker(xNome="Source buyer", cNaoNIF="0"))
         self.assertEqual(PRODUCAO.layout, d.Layout.V1_01)
-        self.assertEqual(PRODUCAO_RESTRITA.layout, d.Layout.NT009)
+        self.assertEqual(PRODUCAO_RESTRITA.layout, d.Layout.NT009_R2)
         schemas.validate(d.build_dps(note, PRODUCAO), PRODUCAO.layout)
         with self.assertRaisesRegex(ValueError, r"toma cNaoNIF requires a foreign address \(E0242\)"):
             d.build_dps(note, PRODUCAO_RESTRITA)

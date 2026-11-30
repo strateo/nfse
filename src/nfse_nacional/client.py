@@ -26,7 +26,7 @@ from typing import Any
 from lxml import etree
 
 from .documents import is_valid_access_key
-from .environment import Environment
+from .environment import Environment, Layout
 from .errors import DocumentMismatchError, Message, RejectionError, TransportError, parse_messages
 from .nfse import _NS, _fiscal_xml
 
@@ -184,10 +184,26 @@ class SefinClient:
         resp = self._http.request("POST", "/nfse", {"dpsXmlGZipB64": encode_xml(signed_dps)})
         body = resp.json()
         if resp.status in (200, 201) and body and isinstance(body.get("chaveAcesso"), str) and isinstance(body.get("nfseXmlGZipB64"), str):
+            access_key = body["chaveAcesso"]
+            nfse_xml = decode_xml(body["nfseXmlGZipB64"])
+            dps_id = body.get("idDps") or body.get("idDPS")
+            restricted_digits = self._restricted_dps_digits(dps_id)
+            if restricted_digits is not None:
+                dps_id = "DPS" + restricted_digits
+            elif (self.environment.layout is Layout.NT009_R2 and is_valid_access_key(access_key)
+                  and dps_id == "NFS" + access_key):
+                # Restricted SEFIN can label the NFS-e ID as idDps in its receipt.
+                _, submitted = _fiscal_xml(signed_dps, "DPS")
+                _, authorized = _fiscal_xml(nfse_xml, "NFSe")
+                embedded = authorized.findall("n:DPS/n:infDPS", _NS)
+                if (authorized.get("Id") != dps_id or len(embedded) != 1
+                        or _canonical_dps(embedded[0]) != _canonical_dps(submitted)):
+                    raise DocumentMismatchError("NFS-e receipt does not match the submitted DPS")
+                dps_id = submitted.get("Id")
             return EmissionResult(
-                access_key=body["chaveAcesso"],
-                nfse_xml=decode_xml(body["nfseXmlGZipB64"]),
-                dps_id=body.get("idDps") or body.get("idDPS"),
+                access_key=access_key,
+                nfse_xml=nfse_xml,
+                dps_id=dps_id,
                 alerts=parse_messages(body, "alertas", "Alertas"),
                 raw=body,
             )
@@ -240,7 +256,7 @@ class SefinClient:
 
     def dps_exists(self, dps_id: str) -> bool:
         """HEAD /dps/{id}: whether an NFS-e was generated from this DPS (any valid certificate)."""
-        resp = self._http.request("HEAD", f"/dps/{_seg(dps_id)}")
+        resp = self._http.request("HEAD", self._dps_lookup_path(dps_id))
         if resp.status == 200:
             return True
         if resp.status == 404:
@@ -252,7 +268,7 @@ class SefinClient:
 
         Only answers a certificate that is a party (prestador, tomador, intermediário) of the note.
         """
-        resp = self._http.request("GET", f"/dps/{_seg(dps_id)}")
+        resp = self._http.request("GET", self._dps_lookup_path(dps_id))
         body = resp.json()
         if resp.status == 200 and body and isinstance(body.get("chaveAcesso"), str):
             return body["chaveAcesso"]
@@ -261,6 +277,17 @@ class SefinClient:
         if resp.status == 400 and body is not None:
             raise RejectionError(resp.status, parse_messages(body, "erros", "Erros", "erro"), body)
         raise _transport_error(resp, "get_access_key")
+
+    def _dps_lookup_path(self, dps_id: str) -> str:
+        return f"/dps/{_seg(self._restricted_dps_digits(dps_id) or dps_id)}"
+
+    def _restricted_dps_digits(self, dps_id: object) -> str | None:
+        if self.environment.layout is Layout.NT009_R2 and isinstance(dps_id, str):
+            digits = dps_id.removeprefix("DPS")
+            if len(digits) == 42 and digits.isascii() and digits.isdigit():
+                # SEFIN's restricted API uses the numeric ID; XML uses the DPS prefix.
+                return digits
+        return None
 
     def register_event(self, access_key: str, signed_event: bytes) -> bytes:
         """POST /nfse/{key}/eventos with a signed pedRegEvento; returns the event XML.
@@ -280,8 +307,17 @@ class SefinClient:
     def get_event(self, access_key: str, event_code: str, sequence: int = 1) -> bytes:
         resp = self._http.request("GET", f"/nfse/{_seg(access_key)}/eventos/{_seg(event_code)}/{int(sequence)}")
         body = resp.json()
-        if resp.status == 200 and body and isinstance(body.get("eventoXmlGZipB64"), str):
-            return decode_xml(body["eventoXmlGZipB64"])
+        if resp.status == 200 and body:
+            xml = body.get("eventoXmlGZipB64")
+            if isinstance(xml, str):
+                return decode_xml(xml)
+            entries = body.get("eventos")
+            if isinstance(entries, list) and len(entries) == 1 and isinstance(entries[0], dict):
+                event = entries[0]
+                if event.get("chaveAcesso") == access_key and str(event.get("tipoEvento")) == event_code:
+                    xml = event.get("arquivoXml")
+                    if isinstance(xml, str):
+                        return decode_xml(xml)
         if resp.status in (400, 404) and body is not None:
             raise RejectionError(resp.status, parse_messages(body, "erro", "erros", "Erros"), body)
         raise _transport_error(resp, "get_event")

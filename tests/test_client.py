@@ -22,6 +22,7 @@ from test_danfse import SEFIN_CERT, make_nfse
 from test_dps import me_epp_dps
 
 DPS_ID = "DPS3550308" + "2" + "11222333000181" + "00900" + "0" * 14 + "1"
+DPS_RESTRICTED_PATH = f"/SefinNacional/dps/{DPS_ID[3:]}"
 KEY = "3550308" + "1" + "2" + "11222333000181" + "0" * 27
 NFSE_XML = b'<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"/>'
 
@@ -99,16 +100,32 @@ class ClientTest(unittest.TestCase):
 
     def test_emit_success_sends_gzip_base64_envelope(self):
         self.server.json("POST", "/SefinNacional/nfse", 201, {
-            "tipoAmbiente": 2, "idDps": DPS_ID, "chaveAcesso": KEY,
+            "tipoAmbiente": 2, "idDps": DPS_ID[3:], "chaveAcesso": KEY,
             "nfseXmlGZipB64": encode_xml(NFSE_XML), "alertas": [{"codigo": "A001", "descricao": "aviso"}],
         })
         result = self.sefin.emit(b"<DPS/>")
         self.assertEqual(result.access_key, KEY)
         self.assertEqual(result.nfse_xml, NFSE_XML)
+        self.assertEqual(result.dps_id, DPS_ID)
+        self.assertEqual(result.raw["idDps"], DPS_ID[3:])
         self.assertEqual(result.alerts[0].code, "A001")
         method, path, headers, body = self.server.requests[0]
         self.assertEqual(headers["Content-Type"], "application/json")
         self.assertEqual(gzip.decompress(base64.b64decode(json.loads(body)["dpsXmlGZipB64"])), b"<DPS/>")
+
+    def test_emit_accepts_the_nfse_id_label_only_when_embedded_dps_matches(self):
+        def respond(xml):
+            self.server.json("POST", "/SefinNacional/nfse", 201, {
+                "idDps": "NFS" + KEY, "chaveAcesso": KEY, "nfseXmlGZipB64": encode_xml(xml),
+            })
+
+        respond(self.authorized)
+        result = self.sefin.emit(self.signed_dps)
+        self.assertEqual(result.dps_id, DPS_ID)
+        self.assertEqual(result.raw["idDps"], "NFS" + KEY)
+        respond(self.authorized.replace(DPS_ID.encode(), (DPS_ID[:-1] + "2").encode()))
+        with self.assertRaises(DocumentMismatchError):
+            self.sefin.emit(self.signed_dps)
 
     def test_emit_rejection_carries_codes(self):
         self.server.json("POST", "/SefinNacional/nfse", 400, {
@@ -133,14 +150,14 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(ctx.exception.retry_after, 7.0)
 
     def test_recover_returns_existing_note_without_resending(self):
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"idDps": DPS_ID, "chaveAcesso": KEY})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 200, {"idDps": DPS_ID, "chaveAcesso": KEY})
         self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, {"chaveAcesso": KEY, "nfseXmlGZipB64": encode_xml(self.authorized)})
         result = self.sefin.recover(self.signed_dps, DPS_ID)
         self.assertEqual((result.access_key, result.nfse_xml), (KEY, self.authorized))
         self.assertNotIn("POST", [r[0] for r in self.server.requests])
 
     def test_recover_resends_same_document_when_absent(self):
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 404, {"erro": [{"codigo": "E404", "descricao": "não encontrada"}]})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 404, {"erro": [{"codigo": "E404", "descricao": "não encontrada"}]})
         self.server.json("POST", "/SefinNacional/nfse", 201, {"chaveAcesso": KEY, "nfseXmlGZipB64": encode_xml(self.authorized)})
         self.assertEqual(self.sefin.recover(self.signed_dps, DPS_ID).access_key, KEY)
         body = json.loads(self.server.requests[-1][3])
@@ -150,13 +167,13 @@ class ClientTest(unittest.TestCase):
         altered = replace(self.note, serv=replace(self.note.serv, xDescServ="Another service"))
         wrong = make_nfse(altered, self.sefin.environment, ibscbs=False)
         body = {"chaveAcesso": KEY, "nfseXmlGZipB64": encode_xml(wrong)}
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": KEY})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 200, {"chaveAcesso": KEY})
         self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, body)
         with self.assertRaises(DocumentMismatchError):
             self.sefin.recover(self.signed_dps, DPS_ID)
         self.assertEqual([r[0] for r in self.server.requests], ["GET", "GET"])
         self.server.requests.clear()
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 404, {"erros": []})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 404, {"erros": []})
         self.server.json("POST", "/SefinNacional/nfse", 201, body)
         with self.assertRaises(DocumentMismatchError):
             self.sefin.recover(self.signed_dps, DPS_ID)
@@ -171,12 +188,12 @@ class ClientTest(unittest.TestCase):
 
     def test_recover_checks_reported_access_key_and_dps_id(self):
         another_key = KEY[:-1] + "1"
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": another_key})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 200, {"chaveAcesso": another_key})
         self.server.json("GET", f"/SefinNacional/nfse/{another_key}", 200, {"nfseXmlGZipB64": encode_xml(self.authorized)})
         with self.assertRaises(DocumentMismatchError):
             self.sefin.recover(self.signed_dps, DPS_ID)
         self.assertEqual([r[0] for r in self.server.requests], ["GET", "GET"])
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 404, {"erros": []})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 404, {"erros": []})
         self.server.json("POST", "/SefinNacional/nfse", 201, {
             "chaveAcesso": KEY, "idDPS": DPS_ID[:-1] + "2", "nfseXmlGZipB64": encode_xml(self.authorized),
         })
@@ -204,7 +221,7 @@ class ClientTest(unittest.TestCase):
 
     def test_recover_rejects_ambiguous_embedded_dps(self):
         xml = self.authorized.replace(b"</DPS>", b"</DPS><DPS/>", 1)
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": KEY})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 200, {"chaveAcesso": KEY})
         self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, {"nfseXmlGZipB64": encode_xml(xml)})
         with self.assertRaises(DocumentMismatchError):
             self.sefin.recover(self.signed_dps, DPS_ID)
@@ -215,12 +232,12 @@ class ClientTest(unittest.TestCase):
         prefix = f'<p:infDPS xmlns:p="{dps.NFSE_NS}" '.encode("ascii")
         xml = xml.replace(b"<infDPS ", prefix, 1).replace(b"</infDPS>", b"</p:infDPS>", 1)
         self.assertNotEqual(xml, self.authorized)
-        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": KEY})
+        self.server.json("GET", DPS_RESTRICTED_PATH, 200, {"chaveAcesso": KEY})
         self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, {"nfseXmlGZipB64": encode_xml(xml)})
         self.assertEqual(self.sefin.recover(self.signed_dps, DPS_ID).nfse_xml, xml)
 
     def test_unknown_dps_lookup_keeps_json_404_policy(self):
-        path = f"/SefinNacional/dps/{DPS_ID}"
+        path = DPS_RESTRICTED_PATH
         self.server.json("GET", path, 404, {"erros": [{"codigo": "E404", "descricao": "não encontrada"}]})
         self.assertIsNone(self.sefin.get_access_key(DPS_ID))
         for body in (b"", b"<html>gateway</html>"):
@@ -233,10 +250,19 @@ class ClientTest(unittest.TestCase):
         self.assertTrue(all(request[0] == "GET" for request in self.server.requests))
 
     def test_dps_exists_uses_head(self):
-        self.server.routes[("HEAD", f"/SefinNacional/dps/{DPS_ID}")] = (200, b"", {})
+        self.server.routes[("HEAD", DPS_RESTRICTED_PATH)] = (200, b"", {})
         self.assertTrue(self.sefin.dps_exists(DPS_ID))
-        self.server.routes[("HEAD", f"/SefinNacional/dps/{DPS_ID}")] = (404, b"", {})
+        self.server.routes[("HEAD", DPS_RESTRICTED_PATH)] = (404, b"", {})
         self.assertFalse(self.sefin.dps_exists(DPS_ID))
+
+    def test_production_dps_lookup_preserves_the_xml_id(self):
+        env = replace(PRODUCAO, sefin_url=self.sefin.environment.sefin_url)
+        client = SefinClient(self.context, env, timeout=10)
+        path = f"/SefinNacional/dps/{DPS_ID}"
+        self.server.json("GET", path, 200, {"chaveAcesso": KEY})
+        self.server.routes[("HEAD", path)] = (200, b"", {})
+        self.assertEqual(client.get_access_key(DPS_ID), KEY)
+        self.assertTrue(client.dps_exists(DPS_ID))
 
     def test_event_accepts_double_base64_and_error_list(self):
         double = base64.b64encode(encode_xml(b"<evento/>").encode()).decode()
@@ -249,6 +275,16 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(RejectionError) as ctx:
             self.sefin.register_event(KEY, b"<pedRegEvento/>")
         self.assertEqual(ctx.exception.codes, ["E0840"])
+
+    def test_get_event_accepts_authority_collection_for_the_requested_document(self):
+        path = f"/SefinNacional/nfse/{KEY}/eventos/101101/1"
+        data = {"chaveAcesso": KEY, "tipoEvento": "101101", "arquivoXml": encode_xml(b"<evento/>")}
+        self.server.json("GET", path, 200, {"eventos": [data]})
+        self.assertEqual(self.sefin.get_event(KEY, "101101"), b"<evento/>")
+        for events in ([data, data], [{**data, "chaveAcesso": "another"}]):
+            self.server.json("GET", path, 200, {"eventos": events})
+            with self.assertRaises(TransportError):
+                self.sefin.get_event(KEY, "101101")
 
     def test_adn_distribution(self):
         self.server.json("GET", "/contribuintes/DFe/0?lote=true&cnpjConsulta=11222333000181", 200, {

@@ -379,7 +379,7 @@ def _service(parent: etree._Element, s: Service, layout: Layout) -> None:
         _sub(c_serv, "xDescServ", s.xDescServ)
     _sub(c_serv, "cNBS", s.cNBS)
     _sub(c_serv, "cIntContrib", s.cIntContrib)
-    if layout is Layout.NT009:
+    if layout is not Layout.V1_01:
         _sub(c_serv, "xDescServ", s.xDescServ)
     if s.xInfComp is not None:
         _sub(_group(serv, "infoCompl"), "xInfComp", s.xInfComp)
@@ -440,7 +440,8 @@ def _ibscbs(parent: etree._Element, g: IbsCbs, layout: Layout) -> None:
     _sub(ibs, "indFinal", g.indFinal)
     _sub(ibs, "cIndOp", g.cIndOp)
     _sub(ibs, "tpOper", g.tpOper)
-    _sub(ibs, "indDest", g.indDest)
+    if layout is not Layout.NT009_R2:
+        _sub(ibs, "indDest", g.indDest)
     trib = _group(_group(ibs, "valores"), "trib")
     if layout is Layout.V1_01:
         trib = _group(trib, "gIBSCBS")
@@ -463,7 +464,7 @@ def build_dps(dps: Dps, environment: Environment) -> etree._Element:
     _sub(inf, "dCompet", dps.dCompet.isoformat())
     # tpEmit 2/3 (taker/intermediary issuing) is refused by SEFIN in this version (E9996).
     _sub(inf, "tpEmit", "1")
-    if layout is Layout.NT009:
+    if layout is not Layout.V1_01:
         _sub(inf, "finNFSe", dps.ibscbs.finNFSe if dps.ibscbs else "0")
     _sub(inf, "cLocEmi", dps.cLocEmi)
     if dps.subst is not None:
@@ -486,6 +487,8 @@ def build_dps(dps: Dps, environment: Environment) -> etree._Element:
 
     if dps.toma is not None:
         _taker(inf, dps.toma)
+    if layout is Layout.NT009_R2:
+        _sub(inf, "indDest", dps.ibscbs.indDest if dps.ibscbs else "0")
     _service(inf, dps.serv, layout)
     _values(inf, dps)
     if dps.ibscbs is not None:
