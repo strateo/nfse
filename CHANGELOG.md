@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 (2026-11-30)
+
+- Recover an NFS-e only when its access key and embedded DPS match the original
+  signed request. Preserve the authority's exact XML bytes, including when the
+  returned document cannot be validated against the bundled output schema.
+- Add `read_nfse` to extract the access key, invoice number, and net amount from
+  an authorized NFS-e XML document.
+
 ## 0.1.6 (2026-11-24)
 
 - Add an optional pre-issuance DPS lookup to the Produção Restrita smoke runner.
