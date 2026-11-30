@@ -83,7 +83,7 @@ class SmokeScriptDryRunTest(unittest.TestCase):
         self.assertIn("11222333000181", report[0]["detail"])  # CNPJ read from the e-CNPJ field
         summary = json.loads((out / "acceptance-summary.json").read_text(encoding="utf-8"))
         self.assertEqual(summary["mode"], "dry_run")
-        self.assertEqual(summary["layout_release"], "nt009-r1-20261020")
+        self.assertEqual(summary["layout_release"], "nt009-r2-20261124")
         checks = {check["step"]: check["outcome"] for check in summary["checks"]}
         self.assertEqual(checks["build DPS"], "passed")
         self.assertEqual(checks["emit"], "not_run")

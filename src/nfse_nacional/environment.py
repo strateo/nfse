@@ -7,16 +7,18 @@ from dataclasses import dataclass
 
 
 class Layout(enum.Enum):
-    """DPS layout generation. Both declare ``versao="1.01"`` but differ in structure.
+    """DPS layouts that declare ``versao="1.01"``.
 
     V1_01: production layout (XSD bundle 2026-02-09 + alphanumeric-CNPJ patterns).
     NT009_R1: NT 009 v1.0 release 1, the 2026-10-20 Produção Restrita bundle.
-    NT009 remains its compatibility name; neither name selects later releases.
+    NT009_R2: the 2026-11-24 Produção Restrita bundle.
+    NT009 remains the compatibility name for release 1.
     """
 
     V1_01 = "v1.01"
     NT009 = "nt009"
     NT009_R1 = NT009
+    NT009_R2 = "nt009-r2"
 
     @property
     def release(self) -> str:
@@ -24,6 +26,7 @@ class Layout(enum.Enum):
         return {
             Layout.V1_01: "v1.01-20260209",
             Layout.NT009_R1: "nt009-r1-20261020",
+            Layout.NT009_R2: "nt009-r2-20261124",
         }[self]
 
 
@@ -52,5 +55,5 @@ PRODUCAO_RESTRITA = Environment(
     sefin_url="https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
     adn_url="https://adn.producaorestrita.nfse.gov.br/contribuintes",
     parametros_url="https://adn.producaorestrita.nfse.gov.br/parametrizacao",
-    layout=Layout.NT009_R1,
+    layout=Layout.NT009_R2,
 )

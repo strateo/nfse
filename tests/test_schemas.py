@@ -33,9 +33,10 @@ class SchemaCompatibilityTest(unittest.TestCase):
         self.assertIs(Layout.NT009_R1, Layout.NT009)
         self.assertIs(Layout("nt009"), Layout.NT009_R1)
         self.assertEqual(Layout.NT009.name, "NT009")
-        self.assertEqual(len(Layout), 2)
-        self.assertIs(PRODUCAO_RESTRITA.layout, Layout.NT009_R1)
-        self.assertEqual(PRODUCAO_RESTRITA.layout.release, "nt009-r1-20261020")
+        self.assertEqual(len(Layout), 3)
+        self.assertEqual(Layout.NT009_R1.release, "nt009-r1-20261020")
+        self.assertIs(PRODUCAO_RESTRITA.layout, Layout.NT009_R2)
+        self.assertEqual(PRODUCAO_RESTRITA.layout.release, "nt009-r2-20261124")
         self.assertEqual(PRODUCAO.layout.release, "v1.01-20260209")
 
     def test_alphanumeric_fix_is_scoped_to_cnpj_type(self):
