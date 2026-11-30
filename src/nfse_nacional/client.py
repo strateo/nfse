@@ -23,8 +23,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from lxml import etree
+
+from .documents import is_valid_access_key
 from .environment import Environment
-from .errors import Message, RejectionError, TransportError, parse_messages
+from .errors import DocumentMismatchError, Message, RejectionError, TransportError, parse_messages
+from .nfse import _NS, _fiscal_xml
 
 DEFAULT_TIMEOUT = 60.0
 MAX_XML_BYTES = 50 * 1024 * 1024
@@ -117,6 +121,18 @@ def _transport_error(resp: Response, what: str) -> TransportError:
     )
 
 
+def _canonical_dps(element: etree._Element) -> str:
+    # The authority may reserialize the embedded DPS. Ignore blank indentation around
+    # elements and normalize prefixes in this parsed view without changing scalar values or wire bytes.
+    for node in element.iter():
+        if len(node) and node.text is not None and not node.text.strip(" \t\r\n"):
+            node.text = None
+        for child in node:
+            if child.tail is not None and not child.tail.strip(" \t\r\n"):
+                child.tail = None
+    return etree.canonicalize(element, rewrite_prefixes=True)
+
+
 @dataclass(frozen=True)
 class EmissionResult:
     access_key: str
@@ -184,11 +200,34 @@ class SefinClient:
 
         Returns the NFS-e SEFIN already generated for ``dps_id``, or re-sends the same signed
         document. Never rebuild the DPS here: a new nDPS would issue a second note.
+        Review a DocumentMismatchError before retrying. It does not prove rejection.
         """
+        _, original = _fiscal_xml(signed_dps, "DPS")
+        if not dps_id or original.get("Id") != dps_id:
+            raise ValueError("DPS id does not match the saved XML")
+        if original.findtext("n:tpAmb", namespaces=_NS) != self.environment.tp_amb:
+            raise ValueError("DPS XML does not match the client environment")
         key = self.get_access_key(dps_id)
         if key is None:
-            return self.emit(signed_dps)
-        return EmissionResult(access_key=key, nfse_xml=self.get_nfse(key), dps_id=dps_id, alerts=[], raw={})
+            result = self.emit(signed_dps)
+        else:
+            if not is_valid_access_key(key):
+                raise DocumentMismatchError("DPS lookup returned an invalid NFS-e access key")
+            result = EmissionResult(access_key=key, nfse_xml=self.get_nfse(key), dps_id=dps_id, alerts=[], raw={})
+        try:
+            _, info = _fiscal_xml(result.nfse_xml, "NFSe")
+            # Recovery proves identity independently of output schema rollout.
+            declarations = info.findall("n:DPS", _NS)
+            if len(declarations) != 1:
+                raise ValueError("expected one embedded DPS")
+            embedded = declarations[0].findall("n:infDPS", _NS)
+            if (not is_valid_access_key(result.access_key) or info.get("Id") != "NFS" + result.access_key
+                    or result.dps_id not in (None, dps_id) or len(embedded) != 1
+                    or _canonical_dps(embedded[0]) != _canonical_dps(original)):
+                raise ValueError("NFS-e identity differs from the saved DPS")
+        except (ValueError, etree.Error):
+            raise DocumentMismatchError("NFS-e document does not match the saved DPS") from None
+        return result
 
     def get_nfse(self, access_key: str) -> bytes:
         resp = self._http.request("GET", f"/nfse/{_seg(access_key)}")

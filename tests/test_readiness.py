@@ -20,7 +20,7 @@ from nfse_nacional.dps import FederalTax, MunicipalTax, TotalTax, build_dps
 from nfse_nacional.environment import PRODUCAO, PRODUCAO_RESTRITA
 from nfse_nacional.errors import TransportError
 from nfse_nacional.pdf_fonts import FontConfigurationError, FontSet
-from test_danfse import make_nfse, SAMPLE
+from test_danfse import make_nfse, SAMPLE, SEFIN_CERT
 from test_dps import me_epp_dps
 from test_pdf_fonts import with_customer_name
 from nfse_nacional.danfse import render_danfse
@@ -91,9 +91,11 @@ class ReadinessTests(unittest.TestCase):
 
     def test_proxy_404_cannot_trigger_emission_replay(self):
         client = SefinClient(ssl.create_default_context(), PRODUCAO_RESTRITA)
+        note = me_epp_dps()
+        signed = signing.to_bytes(signing.sign(build_dps(note, PRODUCAO_RESTRITA), SEFIN_CERT))
         with mock.patch.object(client._http, 'request', return_value=Response(404, b'<html>proxy</html>', {})) as request:
             with self.assertRaises(TransportError):
-                client.recover(b'<DPS/>', 'saved-id')
+                client.recover(signed, note.id)
             self.assertEqual(request.call_count, 1)
 
     def test_retry_after_must_be_finite(self):

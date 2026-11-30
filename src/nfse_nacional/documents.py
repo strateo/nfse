@@ -6,6 +6,7 @@ import re
 
 _CNPJ_RE = re.compile(r"^[0-9A-Z]{12}[0-9]{2}$")
 _CPF_RE = re.compile(r"^[0-9]{11}$")
+_ACCESS_KEY_RE = re.compile(r"[0-9]{8}(1[0-9]{14}|2[0-9A-Z]{14})[0-9]{27}")
 _CNPJ_WEIGHTS = (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
 
 
@@ -65,12 +66,17 @@ def dps_id(c_loc_emi: str, *, cnpj: str | None = None, cpf: str | None = None, s
     return f"DPS{c_loc_emi}{inscription}{serie.zfill(5)}{n_dps.zfill(15)}"
 
 
+def is_valid_access_key(access_key: str) -> bool:
+    """Check the national NFS-e access key format, including alphanumeric CNPJ."""
+    return isinstance(access_key, str) and bool(_ACCESS_KEY_RE.fullmatch(access_key))
+
+
 def event_request_id(access_key: str, event_code: str) -> str:
     """Build the 59-char ``infPedReg/@Id``: "PRE" + access key(50) + event type(6).
 
     Anexo II v1.01 dropped ``nPedRegEvento`` from the Id; the old 62-char form fails with E1235.
     """
-    if not re.fullmatch(r"[0-9]{8}(1[0-9]{14}|2[0-9A-Z]{14})[0-9]{27}", access_key):
+    if not is_valid_access_key(access_key):
         raise ValueError(f"malformed NFS-e access key: {access_key!r}")
     if not re.fullmatch(r"[0-9]{6}", event_code):
         raise ValueError(f"event code must be 6 digits: {event_code!r}")

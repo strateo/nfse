@@ -20,6 +20,10 @@ class NfseError(Exception):
     """Base class for every error this package raises."""
 
 
+class DocumentMismatchError(NfseError):
+    """The authority response cannot be used to confirm this DPS. Reconcile before retrying."""
+
+
 class TransportError(NfseError):
     """Network failure, timeout, or an HTTP answer without a usable SEFIN/ADN body.
 
