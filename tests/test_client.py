@@ -10,13 +10,15 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from lxml import etree
+
 from _certs import PFX_PASSWORD, make_pki
 from nfse_nacional.certificate import Certificate
 from nfse_nacional.client import AdnClient, ParametrosClient, SefinClient, decode_xml, encode_xml
 from nfse_nacional import dps, signing
-from nfse_nacional.environment import PRODUCAO_RESTRITA
+from nfse_nacional.environment import PRODUCAO, PRODUCAO_RESTRITA
 from nfse_nacional.errors import DocumentMismatchError, RejectionError, TransportError
-from test_danfse import make_nfse
+from test_danfse import SEFIN_CERT, make_nfse
 from test_dps import me_epp_dps
 
 DPS_ID = "DPS3550308" + "2" + "11222333000181" + "00900" + "0" * 14 + "1"
@@ -180,6 +182,42 @@ class ClientTest(unittest.TestCase):
         })
         with self.assertRaises(DocumentMismatchError):
             self.sefin.recover(self.signed_dps, DPS_ID)
+
+    def test_recover_accepts_matching_alphanumeric_document_beyond_bundled_output_schema(self):
+        env = replace(PRODUCAO, sefin_url=self.sefin.environment.sefin_url)
+        client = SefinClient(self.context, env, timeout=10)
+        cnpj = "12ABC34501DE35"
+        note = replace(self.note, prest=replace(self.note.prest, CNPJ=cnpj))
+        signed = signing.to_bytes(signing.sign(dps.build_dps(note, env), SEFIN_CERT))
+        key = KEY[:9] + cnpj + KEY[23:]
+        ns = {"n": dps.NFSE_NS}
+        document = etree.fromstring(make_nfse(note, env, ibscbs=False))
+        info = document.find("n:infNFSe", ns)
+        info.set("Id", "NFS" + key)
+        info.find("n:emit/n:CNPJ", ns).text = cnpj
+        document.remove(document.find(f"{{{signing.DSIG_NS}}}Signature"))
+        xml = signing.to_bytes(signing.sign(document, SEFIN_CERT))
+        self.server.json("GET", f"/SefinNacional/dps/{note.id}", 200, {"chaveAcesso": key})
+        self.server.json("GET", f"/SefinNacional/nfse/{key}", 200, {"nfseXmlGZipB64": encode_xml(xml)})
+        self.assertEqual(client.recover(signed, note.id).nfse_xml, xml)
+        self.assertEqual([request[0] for request in self.server.requests], ["GET", "GET"])
+
+    def test_recover_rejects_ambiguous_embedded_dps(self):
+        xml = self.authorized.replace(b"</DPS>", b"</DPS><DPS/>", 1)
+        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": KEY})
+        self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, {"nfseXmlGZipB64": encode_xml(xml)})
+        with self.assertRaises(DocumentMismatchError):
+            self.sefin.recover(self.signed_dps, DPS_ID)
+
+    def test_recover_accepts_reformatted_embedded_dps(self):
+        # Exercise matching on an alternate serialization, independently of signature validation.
+        xml = self.authorized.replace(b"</tpAmb>", b"</tpAmb>\n    ", 1)
+        prefix = f'<p:infDPS xmlns:p="{dps.NFSE_NS}" '.encode("ascii")
+        xml = xml.replace(b"<infDPS ", prefix, 1).replace(b"</infDPS>", b"</p:infDPS>", 1)
+        self.assertNotEqual(xml, self.authorized)
+        self.server.json("GET", f"/SefinNacional/dps/{DPS_ID}", 200, {"chaveAcesso": KEY})
+        self.server.json("GET", f"/SefinNacional/nfse/{KEY}", 200, {"nfseXmlGZipB64": encode_xml(xml)})
+        self.assertEqual(self.sefin.recover(self.signed_dps, DPS_ID).nfse_xml, xml)
 
     def test_unknown_dps_lookup_keeps_json_404_policy(self):
         path = f"/SefinNacional/dps/{DPS_ID}"

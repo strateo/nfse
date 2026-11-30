@@ -141,6 +141,7 @@ Cancellation uses `events.build_cancellation(...)`, then `signing.sign` and `sef
 Recovery checks the returned access key and embedded DPS against the saved DPS
 and client environment. If it raises `DocumentMismatchError`, keep the saved
 bytes and reconcile with the authority before another issuance attempt.
+The identity check works independently of the bundled output XSD.
 
 ### Read an authorized NFS-e
 

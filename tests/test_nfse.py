@@ -22,3 +22,11 @@ class ReadNfseTest(unittest.TestCase):
         self.assertIsNone(summary.vCBS)
         with self.assertRaisesRegex(ValueError, "vISSQN"):
             read_nfse(xml.replace(b"<vISSQN>37.50", b"<vISSQN>NaN"))
+
+    def test_comments_do_not_truncate_xml_scalar_values(self):
+        xml = make_nfse(SAMPLE).replace(b"<nNFSe>147", b"<nNFSe>1<!-- note -->47")
+        xml = xml.replace(b"<vLiq>1500.00", b"<vLiq>15<!-- amount -->00.00")
+        summary = read_nfse(xml)
+        self.assertEqual((summary.nNFSe, summary.vLiq), ("147", Decimal("1500.00")))
+        with self.assertRaisesRegex(ValueError, "vLiq"):
+            read_nfse(xml.replace(b"<!-- amount -->", b"<extra/>"))

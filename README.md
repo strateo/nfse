@@ -144,6 +144,7 @@ Para cancelar, use `events.build_cancellation(...)`, assine com `signing.sign` e
 A recuperação confere a chave e a DPS contida na resposta com a DPS salva e o
 ambiente do cliente. Se receber `DocumentMismatchError`, guarde os bytes da DPS
 e confira o resultado na SEFIN antes de tentar emitir novamente.
+A verificação de identidade é independente do XSD de saída incluído na biblioteca.
 
 ### Ler uma NFS-e autorizada
 

@@ -18,7 +18,8 @@ _MONEY = re.compile(r"[0-9]{1,15}(?:\.[0-9]{1,2})?")
 
 def _fiscal_xml(payload: bytes, tag: str) -> tuple[etree._Element, etree._Element]:
     try:
-        root = etree.fromstring(payload, etree.XMLParser(no_network=True, resolve_entities=False))
+        parser = etree.XMLParser(no_network=True, resolve_entities=False, remove_comments=True, remove_pis=True)
+        root = etree.fromstring(payload, parser)
     except (TypeError, ValueError, etree.XMLSyntaxError):
         raise ValueError(f"malformed {tag} XML") from None
     if root.tag != f"{{{NFSE_NS}}}{tag}" or root.getroottree().docinfo.doctype:
@@ -29,13 +30,22 @@ def _fiscal_xml(payload: bytes, tag: str) -> tuple[etree._Element, etree._Elemen
     return root, children[0]
 
 
-def _amount(info: etree._Element, path: str) -> Decimal | None:
-    element = info.find(path, _NS)
-    if element is None:
+def _scalar(info: etree._Element, path: str) -> str | None:
+    elements = info.findall(path, _NS)
+    if not elements:
         return None
-    if element.text is None or not _MONEY.fullmatch(element.text):
+    if len(elements) != 1 or len(elements[0]):
+        raise ValueError(f"expected one NFS-e scalar {path.rsplit(':', 1)[-1]}")
+    return elements[0].text or ""
+
+
+def _amount(info: etree._Element, path: str) -> Decimal | None:
+    value = _scalar(info, path)
+    if value is None:
+        return None
+    if not _MONEY.fullmatch(value):
         raise ValueError(f"invalid NFS-e amount {path.rsplit(':', 1)[-1]}")
-    return Decimal(element.text)
+    return Decimal(value)
 
 
 @dataclass(frozen=True)
@@ -60,11 +70,11 @@ def read_nfse(xml: bytes) -> NfseSummary:
     identifier = info.get("Id", "")
     if not identifier.startswith("NFS") or not is_valid_access_key(identifier[3:]):
         raise ValueError("invalid NFS-e access key")
-    number = info.findtext("n:nNFSe", namespaces=_NS)
+    number = _scalar(info, "n:nNFSe")
     if not number or not re.fullmatch(r"[1-9][0-9]{0,12}", number):
         raise ValueError("invalid NFS-e number")
     try:
-        processed = datetime.fromisoformat(info.findtext("n:dhProc", default="", namespaces=_NS))
+        processed = datetime.fromisoformat(_scalar(info, "n:dhProc") or "")
     except ValueError:
         raise ValueError("invalid NFS-e processing time") from None
     if processed.tzinfo is None:
