@@ -148,19 +148,28 @@ separate from this IBS/CBS schedule.
 
 ## NT 009 migration boundary
 
-The October 29 notice identifies NT 004 plus the NT 007 retention-domain changes
-as current production. It identifies NT 009 v1.0 release 1 as available for tests,
-with later releases to enter testing first. The notice targets 2026-12-01 for
-technical deployment of releases 1–3 in production, with a formal schedule to
-follow. The exact rejection date for old XML remains unconfirmed.
+The October 29 notice identified NT 004 plus the NT 007 retention-domain changes
+as current production and targeted 2026-12-01 for releases 1–3. The
+[official release schedule](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009),
+published 2026-11-27 and checked on 2026-12-01, replaces that target:
 
-The bundled 2026-10-20 test schemas implement release 1 only. NT 009 v1.01 adds
-opSimpNac=4, regApIBSCBSSN and cAtvSN and relocates indDest/dest to infDPS.
-Those changes are not implemented here. A follow-up needs the corresponding
-official XSD bundle and explicit versioned layout support; changing the date or
-pointing production at the existing NT009 enum does not implement that migration.
-On this verification date, the [official test documentation](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita)
-still links the 2026-10-20 XSD bundle; no release-2 XSD bundle was linked there.
+| Release | Produção Restrita | Production | Scope relevant here |
+| --- | --- | --- | --- |
+| 1 | 2026-10-20 (deployed) | 2026-12-07 | CST/cClassTrib repositioning, new taxable events, `vAjusteBC` |
+| 2 | 2026-11-24 (deployed) | 2026-12-07 | Recipient (`dest`) reorganisation, `comExt` refactor, `verCalcIBSCBS`, address validation |
+| 3 | 2026-12-07 | 2026-12-07 | Condominium operations; the DPS series enters the NFS-e key (its 9-digit random code becomes the DPS series plus a 4-character alphanumeric code); new cIndOp table; new NT 009/NT 008 versions to be published |
+| 4 | 2026-12-24 | 2026-12-24 | Simples Nacional changes (NT 009 v1.01 item 2.4) |
+
+Releases 3 and 4 enter testing and production on the same day, so they have
+no test window. The page marks both as in development and links no XSD for
+them. It does not state when production stops accepting the 2026-02-09 layout.
+
+The bundled 2026-11-24 test schemas implement release 2 (`Layout.NT009_R2`),
+which relocates indDest/dest to infDPS. Its `TSOpSimpNac` still allows only
+1–3 and it has no regApIBSCBSSN or cAtvSN; those NT 009 v1.01 fields belong
+to release 4 and are not implemented here. Each later release needs its
+official XSD bundle and explicit versioned layout support; changing a date or
+pointing production at a test layout does not implement that migration.
 
 ## Official RTC calculators
 
@@ -177,9 +186,9 @@ computes no IBS/CBS amounts, so none of these releases changes its behaviour.
 
 | Upstream change | Consequence for this library's callers |
 | --- | --- |
-| V0065 moves the `CLASSIF_NBS_INDOP_LC` and `INDICADOR_OPERACAO_IBS_CBS` switch: the old rows end 2026-11-30 and the new rows start **2026-12-01** (previously 11-02/11-03). V0061 reloads those new rows from the updated Anexo VIII and adds LC 116 item 99.05.01 (condominium operations); V0064 adds the omitted service 20.02, NBS `106062000`, cIndOp `100301`; V0066 removes an invalid row. | The cIndOp set changes on the NT 009 production target date. `IbsCbs.cIndOp` is caller input and is not checked offline, so callers must re-derive it for competences from 2026-12-01. |
+| V0065 moves the `CLASSIF_NBS_INDOP_LC` and `INDICADOR_OPERACAO_IBS_CBS` switch: the old rows end 2026-11-30 and the new rows start **2026-12-01** (previously 11-02/11-03). V0061 reloads those new rows from the updated Anexo VIII and adds LC 116 item 99.05.01 (condominium operations); V0064 adds the omitted service 20.02, NBS `106062000`, cIndOp `100301`; V0066 removes an invalid row. | The calculator switches the cIndOp set on 2026-12-01. The official schedule instead says the new table (AnexoVII-IndOp_IBSCBS v1.03.00) reached Produção Restrita on 2026-11-27, effective from 2026-11-01, and ships with release 3. `IbsCbs.cIndOp` is caller input and is not checked offline, so callers must re-derive it against the official table; the two effective dates were not reconciled. |
 | V0062 and V0073 load the cClassTrib table of IT 2025.002 v1.70 (2026-10-01: nine new codes, adjusted classifications and DF-e links) and v1.71 (renames 410003 and 410026, adds indDIR to 410003 and 410999). | `IbsCbs.cClassTrib` is also unchecked; callers must use the current table. |
-| Simples Nacional 1.0.0 with regime-regular V0071 calculate Simples Nacional for NF-e and NFS-e in one contract. For the NFS-e the regime comes from `opSimpNac`, `regApIBSCBSSN` and `regApTribSN` (Anexo VI v1.04.01 fields 151–153); the rate used has 2 decimal places (`pIBSSN`/`pCBSSN`); one item; Imposto Seletivo is forbidden (VSN-035). The migration also covers the tpRBSN effect, ISS-in-Simples indicators per activity and the ISS situations that pick the rate pair. | These are the release-2 fields listed as not implemented in the NT 009 boundary above. The calculator's validation (NFS-e rules 291, 292 and 313) is a reference for that follow-up, not a substitute for the official XSD. |
+| Simples Nacional 1.0.0 with regime-regular V0071 calculate Simples Nacional for NF-e and NFS-e in one contract. For the NFS-e the regime comes from `opSimpNac`, `regApIBSCBSSN` and `regApTribSN` (Anexo VI v1.04.01 fields 151–153); the rate used has 2 decimal places (`pIBSSN`/`pCBSSN`); one item; Imposto Seletivo is forbidden (VSN-035). The migration also covers the tpRBSN effect, ISS-in-Simples indicators per activity and the ISS situations that pick the rate pair. | These are the release-4 fields listed as not implemented in the NT 009 boundary above. The calculator's validation (NFS-e rules 291, 292 and 313) is a reference for that follow-up, not a substitute for the official XSD. |
 | V0061 (1.6.2) and V0068 (1.7.0) swap the Fator R annexes of activity `cAtivSN 09`: III without and V with Fator R becomes V without and III with, per LC 123/2006 art. 18 §§ 5-J and 5-M. | Relevant once `cAtvSN` is modelled. |
 | Regime-regular 1.7.2 rounds each published value once and reuses it: `vIBS` is `vIBSUF + vIBSMun`, totals sum the published item values, the effective rate is rounded to 4 places before multiplying, `vBC` to 2 places, ties go to even. Previously totals could miss the item sum (rejection 1091). | No effect today. `format_decimal` never rounds: it rejects more than two decimal places. Any future IBS/CBS amount calculation must round explicitly by the same policy before serialization. |
 | Both moved to Java 25 and Spring Boot 4.1.2 (1.7.0/1.0.0), added the JVM flag `-XX:-UseBASE64Intrinsics` for the 2026-11-17 OpenJDK advisory (1.7.1/1.0.1), and regime-regular 1.7.2 fixes `GET versao/status`, which returned 500 in the offline profile since 1.7.0. | Only relevant when running the offline packages; use 1.7.2 or later. |
