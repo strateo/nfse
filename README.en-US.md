@@ -231,20 +231,21 @@ clients; they make no government requests.
 
 ### Production layout transition
 
-Status checked on 2026-11-09: the official October 29 notice keeps NT 004/007 in
-production and targets NT 009 releases 1 through 3 for production on 2026-12-01,
-with staged deployment and a formal schedule to follow. `PRODUCAO` still uses
-the earlier layout; `Layout.NT009_R1` (also available as `Layout.NT009`) covers only
-test release 1. `environment.layout.release` identifies the exact bundled package.
+Status checked on 2026-12-01: the [official NT 009 schedule](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009)
+puts releases 1 through 3 in production on 2026-12-07 and release 4 (Simples
+Nacional changes) on 2026-12-24. Releases 3 and 4 have no XSD yet and no test
+window. `PRODUCAO` still uses the 2026-02-09 layout; `Layout.NT009_R2` covers
+test release 2, and `Layout.NT009_R1` (also available as `Layout.NT009`) release 1.
+`environment.layout.release` identifies the exact bundled package.
 This version does
-not implement the later NT 009 v1.01 adjustments or switch layouts by date.
+not implement releases 3 or 4 or switch layouts by date.
 Production deployment requires checking the schedule and matching official
 bundle; compatibility after the transition has not been established.
 
 ### IBS/CBS fiscal deadlines
 
 Ato Conjunto RFB/CGIBS nº 7/2026 updates the NFS-e fiscal deadlines by tax regime
-and operation. The 2026-12-01 target above refers to technical deployment of
+and operation. The release dates above refer to technical deployment of
 NT 009. See the [fiscal deadline table](docs/research/nfse-nacional-learnings.md#nfs-e-fiscal-deadlines-under-ato-conjunto-72026).
 
 ADN can accept missing IBS/CBS data even from obligated issuers. Supplying the

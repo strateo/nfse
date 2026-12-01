@@ -228,20 +228,21 @@ O contador desse script atende testes com um único operador; ele não é um alo
 
 ### Transição de leiaute em produção
 
-Situação verificada em 09/11/2026: o comunicado oficial de 29/10 mantém NT 004/007
-em produção e prevê os releases 1 a 3 da NT 009 em produção em 01/12/2026, com
-implantação gradual e cronograma formal a publicar. `PRODUCAO` ainda usa o leiaute
-anterior, e `Layout.NT009_R1` (também disponível pelo nome `Layout.NT009`)
-representa somente o release 1 de testes. `environment.layout.release` identifica
+Situação verificada em 01/12/2026: o [cronograma oficial da NT 009](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009)
+prevê os releases 1 a 3 em produção em 07/12/2026 e o release 4 (evoluções do
+Simples Nacional) em 24/12/2026. Os releases 3 e 4 ainda não têm XSD nem janela
+de testes. `PRODUCAO` ainda usa o leiaute de 09/02/2026; `Layout.NT009_R2`
+representa o release 2 de testes, e `Layout.NT009_R1` (também disponível pelo nome
+`Layout.NT009`), o release 1. `environment.layout.release` identifica
 o pacote exato incluído. Esta versão
-não implementa os ajustes posteriores da NT 009 v1.01 nem muda de leiaute pela data.
+não implementa os releases 3 e 4 nem muda de leiaute pela data.
 Uma implantação em produção exige conferir o cronograma e o pacote oficial
 correspondente; a compatibilidade após a transição não está comprovada.
 
 ### Prazos fiscais de IBS/CBS
 
 O Ato Conjunto RFB/CGIBS nº 7/2026 atualiza os prazos fiscais da NFS-e conforme
-o regime e a operação. A previsão de 01/12/2026 acima diz respeito à implantação
+o regime e a operação. As datas de release acima dizem respeito à implantação
 técnica da NT 009. Consulte a [tabela de prazos fiscais](docs/research/nfse-nacional-learnings.md#nfs-e-fiscal-deadlines-under-ato-conjunto-72026).
 
 O ADN pode aceitar a ausência de IBS/CBS mesmo para emissores sujeitos à obrigação.

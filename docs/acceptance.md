@@ -21,8 +21,8 @@ claims. No live government calls were made while preparing this runbook.
 
 For the fiscal deadlines by regime and operation, see the
 [Ato Conjunto nº 7/2026 table](research/nfse-nacional-learnings.md#nfs-e-fiscal-deadlines-under-ato-conjunto-72026).
-Those dates govern the issuance obligation for IBS/CBS purposes. The December 1
-target below refers to technical deployment of NT 009.
+Those dates govern the issuance obligation for IBS/CBS purposes. The release
+dates below refer to technical deployment of NT 009.
 
 ## Published layouts checked on 2026-11-09
 
@@ -31,11 +31,12 @@ target below refers to technical deployment of NT 009.
 | `Layout.V1_01` | `v1.01-20260209` | Production; NT 004 plus the NT 007 retention domain, per the October 29 notice |
 | `Layout.NT009_R1` | `nt009-r1-20261020` | Produção Restrita only; NT 009 v1.0 release 1 |
 | `Layout.NT009` | Compatibility alias of `Layout.NT009_R1` | Same release 1; its existing enum name and value remain unchanged |
-| Later NT 009 releases | Not implemented | No matching release-2 XSD linked on the official pages checked below |
+| `Layout.NT009_R2` | `nt009-r2-20261124` | Produção Restrita; release 2, added after this table was first checked |
+| NT 009 releases 3 and 4 | Not implemented | No XSD published as of 2026-12-01 |
 
 `environment.layout.release` identifies the exact bundled release. Neither the
-environment nor the alias changes with the calendar. The October 29 notice
-targets December 1 for releases 1–3 and says a formal calendar will be published;
+environment nor the alias changes with the calendar. The official schedule,
+rechecked on 2026-12-01 below, puts releases 1–3 in production on 2026-12-07;
 it does not establish an exact rejection date for old XML.
 
 The published ZIPs were fetched in memory and hashed. All 10 XSD files bundled
@@ -54,6 +55,21 @@ Sources checked: [production documentation](https://www.gov.br/nfse/pt-br/biblio
 and the [October 29 notice](https://www.gov.br/nfse/pt-br/noticias/nfs-e-nacional-confira-oas-rientacoes-sobre-leiaute-em-producao-regras-de-preenchimento-de-ibs-cbs-e-status-da-nota-tecnica-009).
 
 ## Later-layout implementation boundary
+
+### Official schedule recheck: 2026-12-01
+
+The [NT 009 release schedule](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009),
+published 2026-11-27, replaces the October 29 notice's December 1 target.
+Releases 1 and 2 enter production on 2026-12-07. Release 3 enters Produção
+Restrita and production together on 2026-12-07, and release 4 (Simples
+Nacional changes) on 2026-12-24, so neither has a test window. Release 3 also
+changes the NFS-e key composition, pending a new NT 009 version. The
+[production documentation](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual)
+still links the 2026-02-09 bundle, whose archive hash matches the table above.
+The [test documentation](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita)
+links the 2026-11-24 bundle bundled here; all 10 XSD files match it, ignoring
+line endings. No XSD is published for releases 3 or 4. Details and the cIndOp
+date discrepancy are in the [learnings](research/nfse-nacional-learnings.md#nt-009-migration-boundary).
 
 ### Official publication recheck: 2026-11-16 UTC
 
